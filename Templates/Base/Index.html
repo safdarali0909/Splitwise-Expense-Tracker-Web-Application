@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}{% endblock title %}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+   <nav class="navbar">
+  <div class="navbar-inner">
+    <!-- Brand -->
+    <a href="/index.html" class="navbar-brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="1" x2="12" y2="23"/>
+        <path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>
+      </svg>
+      <span>SpendWise</span>
+    </a>
+
+    <!-- Hamburger -->
+    <button class="hamburger" id="hamburgerBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="3" y1="6" x2="21" y2="6"/>
+        <line x1="3" y1="12" x2="21" y2="12"/>
+        <line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
+    </button>
+
+    <!-- Nav Links -->
+    <ul class="nav-links" id="navLinks">
+      <li><a href="{% url 'overview' %}" class="active">Overview</a></li>
+      <li><a href="{% url 'personal' %}">Personal</a></li>
+      <li><a href="{% url 'flatmate:home_redirect' %}">Flatmate</a></li>
+      <li><a href="{% url 'travel_dashboard' %}">Travel</a></li>
+
+      {% if request.user.is_authenticated %}
+      <li class="nav-user">
+        <div class="nav-user-dropdown">
+          <button class="nav-user-btn" id="userDropdownBtn">
+            <div class="nav-user-avatar">S</div>
+            <div class="nav-user-info">
+              <span class="nav-user-name">{{ request.user.username }}</span>
+              <span class="nav-user-email">{{ request.user.email }}</span>
+            </div>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+          <div class="nav-user-menu" id="userMenu">
+            <button class="nav-user-menu-item"><a href="{% url 'overview' %}">Dashboard</a></button>
+            <div class="nav-user-menu-divider"></div>
+            <button class="nav-user-menu-item danger"><a href="{% url 'logout' %}">Sign Out</a></button>
+          </div>
+        </div>
+      </li>
+      {% else %}
+        <li><a href="{% url 'login' %}">Login</a></li>
+        <li><a href="{% url 'register' %}">Register</a></li>
+      {% endif %}
+    </ul>
+  </div>
+</nav>  
+  {% block body %}
+  
+  {% endblock body %}
+
+  <div class="toast-container">
+  {% if messages %}
+    {% for message in messages %}
+      <div class="toast {{ message.tags }}">
+        <span>{{ message }}</span>
+        <button class="toast-close">&times;</button>
+      </div>
+    {% endfor %}
+  {% endif %}
+</div>
+
+<footer class="footer">
+  <div class="footer-inner">
+
+    <div class="footer-brand">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="12" y1="1" x2="12" y2="23"/>
+        <path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/>
+      </svg>
+      SpendWise
+    </div>
+
+    <ul class="footer-links">
+      <li><a href="/index.html">Overview</a></li>
+      <li><a href="/personal.html">Personal</a></li>
+      <li><a href="/flatmate.html">Flatmate</a></li>
+      <li><a href="/travel.html">Travel</a></li>
+    </ul>
+
+    <p class="footer-copy">
+      SpendWise - Track every penny, effortlessly.
+    </p>
+
+  </div>
+</footer>
+<script src="/static/js/main.js"></script>
+<script>
+  const dropdownBtn = document.getElementById('userDropdownBtn');
+const userMenu = document.getElementById('userMenu');
+
+if (dropdownBtn && userMenu) {
+  dropdownBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    userMenu.classList.toggle('open');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!userMenu.contains(e.target) && !dropdownBtn.contains(e.target)) {
+      userMenu.classList.remove('open');
+    }
+  });
+}
+/* ================= TOAST SYSTEM ================= */
+document.querySelectorAll('.toast').forEach(toast => {
+
+  // Auto hide after 4 sec
+  setTimeout(() => {
+    toast.classList.add('hide');
+    setTimeout(() => toast.remove(), 300);
+  }, 4000);
+
+  // Close button
+  const closeBtn = toast.querySelector('.toast-close');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      toast.classList.add('hide');
+      setTimeout(() => toast.remove(), 300);
+    });
+  }
+
+});
+// Hamburger Toggle
+const hamburger = document.getElementById('hamburgerBtn');
+const navLinks = document.getElementById('navLinks');
+
+if (hamburger && navLinks) {
+  hamburger.addEventListener('click', () => {
+    navLinks.classList.toggle('open');
+  });
+}
+</script>
+</body>
+</html>

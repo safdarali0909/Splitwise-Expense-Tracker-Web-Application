@@ -1,0 +1,372 @@
+{% extends "Templates/Base/index.html" %}
+{% block title %}SplitWise - Personal Expense{% endblock title %}
+{% block body %}
+<main>
+    <div class="page-header">
+      <h1>Personal Expenses</h1>
+      <p>Track and manage your individual spending.</p>
+    </div>
+
+    <div class="stats-grid">
+
+  <div class="stat-card blue">
+    <div class="stat-label">Total Spent</div>
+    <div class="stat-value" id="totalSpent">₹{{total_spent}}</div>
+    <div class="stat-sub" id="totalTransactions">{{total_transactions}} transactions</div>
+  </div>
+
+  <div class="stat-card green">
+    <div class="stat-label">This Month</div>
+    <div class="stat-value" id="monthTotal">₹{{month_total}}</div>
+    <div class="stat-sub" id="monthEntries">{{month_entries}} entries</div>
+  </div>
+
+  <div class="stat-card orange">
+    <div class="stat-label">Daily Average</div>
+    <div class="stat-value" id="dailyAverage">₹{{daily_average | floatformat:2}}</div>
+    <div class="stat-sub">Based on this month</div>
+  </div>
+
+  <div class="stat-card red">
+    <div class="stat-label">Top Category</div>
+    <div class="stat-value" id="topCategory">{{top_category}}</div>
+    <div class="stat-sub">Highest spending</div>
+  </div>
+
+</div>
+
+    <div class="grid-2">
+      <!-- Add Expense Form -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Add Expense</span>
+        </div>
+        <div style="padding:22px;">
+          <form id="personalForm" autocomplete="off" method="POST">
+              {% csrf_token %}
+            <div class="form-group">
+              <label for="pName">Expense Name</label>
+              <input type="text" class="form-control" id="pName" name="name" placeholder="e.g. Coffee, Groceries" required>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="pAmount">Amount</label>
+                <input type="number" class="form-control" id="pAmount" name="amount" placeholder="0.00" min="0.01" step="0.01" required>
+              </div>
+              <div class="form-group">
+                <label for="pCategory">Category</label>
+                <select class="form-control" id="pCategory" name="category" required>
+                  <option value="Food">Food</option>
+                  <option value="Transport">Transport</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Bills">Bills</option>
+                  <option value="Health">Health</option>
+                  <option value="Education">Education</option>
+                  <option value="Rent">Rent</option>
+                  <option value="Groceries">Groceries</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="pDate">Date</label> 
+              <input type="date" class="form-control" id="pDate" name="date"  required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Add Expense</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Category Breakdown -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Category Breakdown</span>
+        </div>
+        <div style="padding:22px;display:flex;flex-direction:column;align-items:center;">
+          <canvas id="personalDonut" width="240" height="240"></canvas>
+          <div class="donut-legend" id="personalDonutLegend" style="margin-top:16px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Bar Chart -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-header">
+        <span class="card-title">Spending by Category</span>
+      </div>
+      <div style="padding:22px;">
+        <canvas id="personalBar" width="600" height="240"></canvas>
+      </div>
+    </div>
+
+    <!-- Monthly Overview -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-header">
+        <span class="card-title">Monthly Overview</span>
+      </div>
+      <div style="padding:22px;">
+        <canvas id="personalMonthly" width="600" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Expense List -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-header">
+        <span class="card-title">All Expenses</span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary btn-sm" id="clearAllBtn">Clear All</button>
+        </div>
+      </div>
+      <div style="padding:0 4px;">
+        <div class="tabs" id="filterTabs" style="padding:16px 18px 0;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th style="text-align:right">Amount</th>
+                <th style="width:50px"></th>
+              </tr>
+            </thead>
+            <tbody id="personalTable">
+             {% for expense in expenses %}
+              <tr>
+                <td>{{ expense.name }}</td>
+
+                <td>
+                  <span class="badge badge-{{ expense.category|lower }}">
+                    {{ expense.category }}
+                  </span>
+                </td>
+
+                <td style="color:var(--text-secondary)">
+                  {{ expense.date|date:"d M Y" }}
+                </td>
+
+                <td style="text-align:right;">
+                  ₹{{ expense.amount }}
+                </td>
+
+                <td></td>
+              </tr>
+
+            {% empty %}
+              <tr>
+                <td colspan="5" style="text-align:center; padding:20px;">
+                  No expenses yet.
+                </td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="personalEmpty" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <p>No expenses yet. Add your first one above.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+<!-- Add Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // Load expenses from Django context (JSON-safe)
+    const expenses = {{ expenses_json|safe }}; // Passed from your view
+
+    if (!expenses || !expenses.length) return; // Exit if no data
+
+    const CATEGORY_COLORS = {
+        Food: '#f87171',
+        Transport: '#60a5fa',
+        Entertainment: '#fbbf24',
+        Shopping: '#34d399',
+        Bills: '#f472b6',
+        Health: '#a78bfa',
+        Education: '#facc15',
+        Rent: '#fb7185',
+        Groceries: '#f97316',
+        Other: '#94a3b8'
+    };
+
+    // Compute totals per category
+    const catMap = {};
+    expenses.forEach(e => {
+        catMap[e.category] = (catMap[e.category] || 0) + parseFloat(e.amount);
+    });
+
+    const labels = Object.keys(catMap);
+    const data = Object.values(catMap);
+    const colors = labels.map(l => CATEGORY_COLORS[l] || '#94a3b8');
+
+    const canvas = document.getElementById('personalDonut');
+
+    if (canvas) {
+        // Ensure parent container has a fixed size
+        
+        canvas.parentElement.style.width = '590px';
+        canvas.parentElement.style.height = '330px';
+
+
+        new Chart(canvas, {
+            type: 'doughnut',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: data,
+                    backgroundColor: colors,
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false, // Very important to prevent layout “falling”
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            boxWidth: 12,
+                            padding: 10
+                        }
+                    }
+                }
+            }
+        });
+    }
+});
+document.addEventListener('DOMContentLoaded', () => {
+    const expenses = {{ expenses_json|safe }};
+
+    if (!expenses || !expenses.length) return;
+
+    const CATEGORY_COLORS = {
+        Food: '#f87171',
+        Transport: '#60a5fa',
+        Entertainment: '#fbbf24',
+        Shopping: '#34d399',
+        Bills: '#f472b6',
+        Health: '#a78bfa',
+        Education: '#facc15',
+        Rent: '#fb7185',
+        Groceries: '#f97316',
+        Other: '#94a3b8'
+    };
+
+    const catMap = {};
+    expenses.forEach(e => {
+        catMap[e.category] = (catMap[e.category] || 0) + parseFloat(e.amount);
+    });
+
+    const labels = Object.keys(catMap);
+    const values = Object.values(catMap);
+    const colors = labels.map(l => CATEGORY_COLORS[l] || '#94a3b8');
+
+    const barCanvas = document.getElementById('personalBar');
+    if (barCanvas) {
+        barCanvas.parentElement.style.position = 'relative';
+        barCanvas.parentElement.style.height = '240px';
+        barCanvas.parentElement.style.maxWidth = '600px'; // control width
+
+        new Chart(barCanvas, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Amount Spent',
+                    data: values,
+                    backgroundColor: colors,
+                    borderRadius: 6,
+                    maxBarThickness: 50  // <-- maximum bar width
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: {
+                        barPercentage: 0.5,
+                        categoryPercentage: 0.6,
+                        ticks: { autoSkip: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: value => '₹' + value
+                        }
+                    }
+                }
+            }
+        });
+    }
+});
+document.addEventListener('DOMContentLoaded', () => {
+    const expenses = {{ expenses_json|safe }};
+
+    if (!expenses || !expenses.length) return;
+
+    const now = new Date();
+    const cm = now.getMonth();
+    const cy = now.getFullYear();
+
+    // Calculate last 6 months totals
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+        const d = new Date(cy, cm - i, 1);
+        const total = expenses
+            .filter(e => {
+                const ed = new Date(e.date);
+                return ed.getMonth() === d.getMonth() && ed.getFullYear() === d.getFullYear();
+            })
+            .reduce((sum, e) => sum + parseFloat(e.amount), 0);
+
+        months.push({
+            label: d.toLocaleString('default', { month: 'short' }),
+            total
+        });
+    }
+
+    const barCanvas = document.getElementById('personalMonthly');
+    if (barCanvas) {
+        barCanvas.parentElement.style.position = 'relative';
+        barCanvas.parentElement.style.height = '220px';
+        barCanvas.parentElement.style.maxWidth = '600px'; // control width
+
+        new Chart(barCanvas, {
+            type: 'bar',
+            data: {
+                labels: months.map(m => m.label),
+                datasets: [{
+                    label: 'Monthly Spend',
+                    data: months.map(m => m.total),
+                    backgroundColor: '#3b82f6',
+                    borderRadius: 6,
+                    maxBarThickness: 50  // slim bars
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: {
+                        barPercentage: 0.5,
+                        categoryPercentage: 0.6
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: value => '₹' + value
+                        }
+                    }
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock body %}

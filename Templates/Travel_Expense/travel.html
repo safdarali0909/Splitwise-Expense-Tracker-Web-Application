@@ -1,0 +1,445 @@
+{% extends "Templates/Base/index.html" %}
+
+{% block title %}Splitwise - Travel Expense{% endblock title %}
+
+{% block body %}
+
+<main>
+
+<!-- HEADER -->
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+  <div>
+    <h1>Travel Expenses</h1>
+    <p>Manage trip budgets and track travel spending.</p>
+  </div>
+
+  <button class="btn btn-primary" onclick="openModal('createTripModal')">
+    + Create Trip
+  </button>
+</div>
+
+<!-- CREATE TRIP MODAL -->
+<div class="modal-overlay" id="createTripModal">
+  <div class="modal">
+    <div class="modal-title">
+      Create Trip
+      <button class="modal-close" onclick="closeModal('createTripModal')">&times;</button>
+    </div>
+
+    <form method="POST" action="{% url 'create_trip' %}">
+      {% csrf_token %}
+
+      <div class="form-group">
+        <label>Trip Name</label>
+        <input type="text" name="name" class="form-control" required>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Total Budget</label>
+          <input type="number" name="total_budget" class="form-control" required>
+        </div>
+
+        <div class="form-group">
+          <label>Destination</label>
+          <input type="text" name="destination" class="form-control" required>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Start Date</label>
+          <input type="date" name="start_date" class="form-control" required>
+        </div>
+
+        <div class="form-group">
+          <label>End Date</label>
+          <input type="date" name="end_date" class="form-control" required>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:8px">
+        Create Trip
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- TRIP CARDS -->
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px;">
+
+    {% for trip in trips %}
+
+        <div class="trip-card">
+
+            <!-- Trip Header -->
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+                <h3 style="margin:0;">{{ trip.name }}</h3>
+
+                <button class="btn btn-secondary btn-sm"
+                        data-trip-id="{{ trip.id }}"
+                        onclick="openTripDetails({{ trip.id }})">
+                    Edit
+                </button>
+            </div>
+
+            <!-- Trip Meta Info -->
+            <div class="trip-meta" style="margin-top:8px;">
+                <span>📍 {{ trip.destination }}</span>
+                <span>📅 {{ trip.start_date }} - {{ trip.end_date }}</span>
+                <span>👥 {{ trip.members.count }} Members</span>
+            </div>
+
+            <!-- Budget Section -->
+            <div style="margin-top:15px;">
+                <div style="font-size:26px;font-weight:700;">
+                    ₹{{ trip.total_spent }}
+                </div>
+
+                <div style="color:green;font-size:14px;">
+                    ₹{{ trip.remaining_budget }} Remaining
+                </div>
+            </div>
+
+            <!-- Budget Progress -->
+            <div style="margin-top:12px;font-size:14px;">
+                Budget: ₹{{ trip.total_budget }}
+                <span style="float:right;">
+                    {{ trip.spent_percentage }}%
+                </span>
+            </div>
+
+            <div class="progress-bar" style="margin-top:6px;">
+                <div class="progress-fill"
+                     style="width:{{ trip.spent_percentage }}%;">
+                </div>
+            </div>
+
+            <!-- Expense Count -->
+            <div style="margin-top:14px;font-size:13px;color:#777;">
+                {{ trip.expenses.count }} Expenses Added
+            </div>
+
+        </div>
+
+    {% empty %}
+
+        <div class="card"
+             style="padding:40px;text-align:center;grid-column:1/-1;">
+
+            <h3>No Trips Created Yet 🚫</h3>
+
+            <p style="margin-top:8px;color:#777;">
+                Create a trip first to start adding travel expenses.
+            </p>
+
+        </div>
+
+    {% endfor %}
+
+</div>
+
+<!-- TRIP DETAILS MODAL -->
+<div class="modal-overlay" id="tripDetailsModal">
+  <div class="modal" style="width:900px;max-width:95%;">
+
+    <div class="modal-title" style="display:flex;justify-content:space-between;align-items:center;">
+      <span id="tripDetailsTitle">Trip</span>
+
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="btn btn-secondary btn-sm"
+                onclick="openModal('addFlatmateModal')">
+          + Add Friend
+        </button>
+
+        <button class="btn btn-primary btn-sm"
+                onclick="openModal('addTripExpenseModal')">
+          + Add Expense
+        </button>
+
+        <button class="modal-close"
+                onclick="closeModal('tripDetailsModal')">
+          &times;
+        </button>
+      </div>
+    </div>
+    <!-- Settlement Summary -->
+    <div class="card" style="margin-bottom: 20px;">
+      <div class="card-header">
+        <span class="card-title">Settlement Summary</span>
+      </div>
+     
+      <div style="padding: 22px;">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          {% for td in trip_data %}
+            {% if td.trip.id == selected_trip.id %}
+              {% for s in td.settlements %}
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; background: rgba(34, 197, 94, 0.05); border-radius: 8px; border: 1px solid rgba(34, 197, 94, 0.2);">
+                  <span style="font-weight: 600;">{{ s.from_user.username }} paid ₹{{ s.amount }} → {{ s.to_user.username }} owe ₹{{ s.amount }}</span>
+                  <span style="color: var(--success); font-weight: 600;">Settle</span>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endfor %}
+
+          {% if td.trip.id == selected_trip.id and td.settlements|length == 0 %}
+            <div style="text-align: center; color: var(--text-muted); padding: 20px;">
+              No settlements needed. All balances are settled!
+            </div>
+          {% endif %}
+          {% comment %} <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; background: rgba(59, 130, 246, 0.05); border-radius: 8px; border: 1px solid rgba(59, 130, 246, 0.2);">
+            <span style="font-weight: 600;">You paid ₹4,500 → Priya owes ₹1,500</span>
+            <span style="color: var(--blue-400); font-weight: 600;">Request</span>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px; background: rgba(239, 68, 68, 0.05); border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.2);">
+            <span style="font-weight: 600;">Rohan paid ₹2,500 → You owe ₹500</span>
+            <span style="color: var(--danger); font-weight: 600;">Settled</span>
+          </div> {% endcomment %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Trip Members -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px;">
+      {% for td in trip_data %}
+        {% if td.trip.id == selected_trip.id %}
+          {% for m in td.members %}
+            <div class="card">
+              <div style="padding: 22px;">
+                <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+                  <div style="width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #3b82f6, #60a5fa); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 18px;">
+                    {{ m.user.username|first }}
+                  </div>
+                  <div>
+                    <div style="font-weight: 600;">{{ m.user.username }}</div>
+                    <div style="font-size: 12px; color: var(--text-muted);">{{ m.user.email }}</div>
+                  </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); margin-bottom: 10px;">
+                  <div style="text-align: center;">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Paid</div>
+                    <div style="font-weight: 700; font-size: 14px;">₹{{ m.paid }}</div>
+                  </div>
+                  <div style="text-align: center;">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Share</div>
+                    <div style="font-weight: 700; font-size: 14px;">₹{{ m.share }}</div>
+                  </div>
+                  <div style="text-align: center;">
+                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Balance</div>
+                    <div style="font-weight: 700; font-size: 14px; color: var(--{{ m.balance_color }});">₹{{ m.balance }}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endfor %}
+    </div>
+
+
+
+    <div class="card" style="margin-top:20px;">
+      <div class="card-header">
+        <span class="card-title">All Travel Expenses</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Category</th>
+              <th>Date</th>
+              <th style="text-align:right">Amount</th>
+            </tr>
+          </thead>
+          <tbody id="tripExpenseBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ADD FRIEND MODAL -->
+<div class="modal-overlay" id="addFlatmateModal">
+  <div class="modal">
+    <div class="modal-title">
+      Add Friend
+      <button class="modal-close"
+              onclick="closeModal('addFlatmateModal')">&times;</button>
+    </div>
+
+    <form method="POST" id="addFriendForm">
+      {% csrf_token %}
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" name="username" class="form-control" placeholder="Enter Username " required>
+      </div>
+
+      <button type="submit"
+              class="btn btn-primary btn-block"
+              style="margin-top:10px">
+        Add Friend
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ADD EXPENSE MODAL -->
+<div class="modal-overlay" id="addTripExpenseModal">
+  <div class="modal" style="max-width:600px;">
+
+    <div class="modal-title">
+      Add Travel Expense
+      <button class="modal-close"
+              onclick="closeModal('addTripExpenseModal')">
+        &times;
+      </button>
+    </div>
+
+    <form method="POST" id="addExpenseForm">
+      {% csrf_token %}
+
+      <!-- Expense Title -->
+      <div class="form-group">
+        <label>Expense Title</label>
+        <input type="text"
+               name="name"
+               class="form-control"
+               placeholder="e.g. Hotel Booking"
+               required>
+      </div>
+
+      <!-- Row 1 -->
+      <div class="form-row">
+
+        <div class="form-group" style="flex:1;">
+          <label>Amount</label>
+          <input type="number"
+                 name="amount"
+                 class="form-control"
+                 placeholder="Enter amount"
+                 required>
+        </div>
+
+        <div class="form-group" style="flex:1;">
+          <label>Category</label>
+          <select name="category"
+                  class="form-control"
+                  required>
+            <option value="">Select</option>
+            <option value="Food">Food</option>
+            <option value="Travel">Travel</option>
+            <option value="Hotel">Hotel</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+      </div>
+
+      <!-- Row 2 -->
+      <div class="form-row">
+
+        <div class="form-group" style="flex:1;">
+          <label>Date</label>
+          <input type="date"
+                 name="date"
+                 class="form-control"
+                 required>
+        </div>
+
+        <div class="form-group" style="flex:1;">
+          <label>Paid By</label>
+          <input type="text"
+                 class="form-control"
+                 value="{{ request.user.username }}"
+                 disabled>
+        </div>
+
+      </div>
+
+      <!-- Button -->
+      <button type="submit"
+              class="btn btn-primary btn-block"
+              style="margin-top:15px;">
+        Add Expense
+      </button>
+
+    </form>
+
+  </div>
+</div>
+
+</main>
+
+<script>
+
+function openModal(id){
+  document.getElementById(id).classList.add("active");
+}
+
+function closeModal(id){
+  document.getElementById(id).classList.remove("active");
+}
+
+function openTripDetails(tripId){
+
+  const trips = {
+    {% for trip in trips %}
+      {{ trip.id }}: {
+        name: "{{ trip.name }}",
+        expenses: [
+          {% for expense in trip.expenses.all %}
+          {
+            name: "{{ expense.name }}",
+            category: "{{ expense.category }}",
+            date: "{{ expense.date }}",
+            amount: "{{ expense.amount }}"
+          },
+          {% endfor %}
+        ]
+      },
+    {% endfor %}
+  };
+
+  const trip = trips[tripId];
+
+  document.getElementById("tripDetailsTitle").innerText = trip.name;
+
+  // 🔥 Dynamically set form action
+  document.getElementById("addFriendForm").action =
+      `/travel/trip/${tripId}/add-friend/`;
+
+  document.getElementById("addExpenseForm").action =
+      `/travel/trip/${tripId}/add-expense/`;
+
+  const tbody = document.getElementById("tripExpenseBody");
+  tbody.innerHTML = "";
+
+  trip.expenses.forEach(function(expense){
+    tbody.innerHTML += `
+      <tr>
+        <td>${expense.name}</td>
+        <td>${expense.category}</td>
+        <td>${expense.date}</td>
+        <td style="text-align:right">₹${expense.amount}</td>
+      </tr>
+    `;
+  });
+
+  openModal("tripDetailsModal");
+}
+
+document.addEventListener("click", function(e){
+  document.querySelectorAll(".modal-overlay").forEach(function(overlay){
+    if(e.target === overlay){
+      overlay.classList.remove("active");
+    }
+  });
+});
+
+</script>
+
+{% endblock body %}

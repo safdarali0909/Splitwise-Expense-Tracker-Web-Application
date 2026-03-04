@@ -1,0 +1,269 @@
+{% extends "Templates/Base/index.html" %}
+{% block title %}SplitWise - Flatmate Expense{% endblock title %}
+
+{% block body %}
+<!-- Add Flatmate Modal -->
+<div class="modal-overlay" id="addFlatmateModal">
+    <div class="modal">
+        <div class="modal-title">
+            Add Flatmate
+            <button class="modal-close" onclick="closeModal('addFlatmateModal')">&times;</button>
+        </div>
+        <form id="addFlatmateForm" method="POST" action="{% url 'flatmate:home' group.id %}">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="fmName">Username</label>
+                <input type="text" class="form-control" id="fmName" name="fmName" placeholder="Flatmate username" required>
+            </div>
+            <div style="display:flex;gap:10px;margin-top:16px;">
+                <button type="submit" name="add_flatmate" class="btn btn-primary" style="flex:1">Add</button>
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addFlatmateModal')">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Add Expense Modal -->
+<div class="modal-overlay" id="addExpenseModal">
+    <div class="modal">
+        <div class="modal-title">
+            Add Shared Expense
+            <button class="modal-close" onclick="closeModal('addExpenseModal')">&times;</button>
+        </div>
+        <form id="addExpenseForm" method="POST" action="{% url 'flatmate:home' group.id %}">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="feName">Expense Name</label>
+                <input type="text" class="form-control" id="feName" name="feName" placeholder="e.g. Electricity bill, Groceries" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="feAmount">Total Amount</label>
+                    <input type="number" class="form-control" id="feAmount" name="feAmount" placeholder="0.00" min="0.01" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label for="feCategory">Category</label>
+                    <select class="form-control" id="feCategory" name="feCategory" required>
+                        <option value="Rent">Rent</option>
+                        <option value="Bills">Bills</option>
+                        <option value="Groceries">Groceries</option>
+                        <option value="Food">Food</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="fePaidBy">Paid By</label>
+                    <select class="form-control" id="fePaidBy" name="fePaidBy" required>
+                        {% for member in flatmates %}
+                        <option value="{{ member.user.username }}">{{ member.user.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="feDate">Date</label>
+                    <input type="date" class="form-control" id="feDate" name="feDate" value="{{ today }}" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Split Among</label>
+                <div id="splitCheckboxes" style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;">
+                    {% for member in flatmates %}
+                    <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
+                        <input type="checkbox" name="splitUsers" value="{{ member.user.username }}" checked style="accent-color:var(--blue-500);"> {{ member.user.username }}
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <button type="submit" name="add_expense" class="btn btn-primary btn-block" style="margin-top:8px">Add Expense</button>
+        </form>
+    </div>
+</div>
+
+<main>
+    <div class="page-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div>
+            <h1>Flatmate Expenses</h1>
+            <p>Track shared expenses and settle balances.</p>
+        </div>
+        <div style="display:flex;gap:10px;">
+            <button class="btn btn-secondary" onclick="openModal('addFlatmateModal')">Add Flatmate</button>
+            <button class="btn btn-primary" id="addExpenseBtn" onclick="openExpenseModal()">Add Expense</button>
+        </div>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="stats-grid" id="fmStats">
+        <div class="stat-card blue">
+            <div class="stat-label">Total Shared</div>
+            <div class="stat-value">₹{{ total_shared }}</div>
+            <div class="stat-sub">{{ num_expenses }} shared expenses</div>
+        </div>
+        <div class="stat-card green">
+            <div class="stat-label">Flatmates</div>
+            <div class="stat-value">{{ flatmates|length }}</div>
+            <div class="stat-sub">People in the group</div>
+        </div>
+        <div class="stat-card orange">
+            <div class="stat-label">Avg / Person</div>
+            <div class="stat-value">₹{{ avg_per_person|floatformat:2 }}</div>
+            <div class="stat-sub">Equal share estimate</div>
+        </div>
+    </div>
+
+    <!-- Flatmate Cards -->
+            <div id="flatmateCards" style="margin-bottom:20px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;">
+                    {% for member in flatmates %}
+                    <div class="card" style="padding:20px;">
+                        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+                            <div class="avatar" style="background:#3b82f6">{{ member.user.username|first }}</div>
+                            <div style="flex:1;">
+                                <div style="font-weight:600;font-size:15px;">{{ member.user.username }}</div>
+                                <div style="font-size:12px;color:var(--text-muted)">
+                                    Paid: ₹{{ member.total_paid }}
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if member.balance > 0 %}
+
+                            <div style="font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--success)">
+                                +₹{{ member.abs_balance }}
+                            </div>
+                            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Gets back</div>
+
+                        {% elif member.balance < 0 %}
+
+                            <div style="font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--danger)">
+                                -₹{{ member.abs_balance }}
+                            </div>
+                        
+                            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Owes</div>
+
+                            {% else %}
+                            <div style="font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--text-secondary)">
+                                ₹0
+                            </div>
+
+                           
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+    <!-- Expense List -->
+    <div class="card" style="margin-top:20px;">
+        <div class="card-header">
+            <span class="card-title">All Shared Expenses</span>
+        </div>
+        <div class="table-wrap" style="padding:0 4px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Paid By</th>
+                        <th>Split Among</th>
+                        <th>Date</th>
+                        <th style="text-align:right">Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="fmTable">
+                    {% for expense in expenses %}
+                    <tr>
+                        <td>{{ expense.name }}</td>
+                        <td><span class="badge badge-{{ expense.category|lower }}">{{ expense.category }}</span></td>
+                        <td>{{ expense.paid_by.username }}</td>
+                        <td style="color:var(--text-secondary);font-size:13px;">
+                            {% for u in expense.split_users.all %}{{ u.username }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                        </td>
+                        <td style="color:var(--text-secondary)">{{ expense.date|date:"d M Y" }}</td>
+                        <td style="text-align:right">₹{{ expense.amount }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+  <script>
+    
+  const AVATAR_COLORS = ['#3b82f6','#2563eb','#1d4ed8','#60a5fa','#1e40af','#93c5fd','#2dd4bf','#818cf8'];
+  const CATEGORY_COLORS = { rent:'#f97316', bills:'#f59e0b', groceries:'#22c55e', food:'#e11d48', entertainment:'#8b5cf6', other:'#94a3b8' };
+
+  // Sample flatmates and expenses
+  {% comment %} const flatmates = ['Alice','Bob','Charlie'];
+  const expenses = [
+    { name:'Electricity', amount:1000, category:'Bills', paidBy:'Alice', splitAmong:['Alice','Bob'], date:'2026-03-02' },
+    { name:'Groceries', amount:500, category:'Groceries', paidBy:'Bob', splitAmong:['Alice','Bob'], date:'2026-03-01' }
+  ]; {% endcomment %}
+
+  // Open/Close modals
+  function openModal(id) { document.getElementById(id).classList.add('active'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+  function openExpenseModal(){openModal('addExpenseModal');}
+  // Open Add Expense Modal and populate selects & checkboxes
+  {% comment %} function openExpenseModal() {
+    const sel = document.getElementById('fePaidBy');
+    sel.innerHTML = flatmates.map(f => `<option value="${f}">${f}</option>`).join('');
+
+    document.getElementById('splitCheckboxes').innerHTML = flatmates.map(f =>
+      `<label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
+        <input type="checkbox" value="${f}" checked style="accent-color:var(--blue-500);"> ${f}
+      </label>`).join('');
+
+    document.getElementById('feDate').value = new Date().toISOString().split('T')[0];
+    openModal('addExpenseModal');
+  } {% endcomment %}
+
+  // Chart helpers
+  function drawDonut(canvasId, data, legendId) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    const total = data.reduce((s,d)=>s+d.value,0);
+    let start = -0.5 * Math.PI;
+    ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    data.forEach(d=>{
+      const angle = (d.value/total)*2*Math.PI;
+      ctx.beginPath();
+      ctx.moveTo(ctx.canvas.width/2, ctx.canvas.height/2);
+      ctx.arc(ctx.canvas.width/2, ctx.canvas.height/2, ctx.canvas.width/2-10, start, start+angle);
+      ctx.closePath();
+      ctx.fillStyle = d.color;
+      ctx.fill();
+      start += angle;
+    });
+    if(legendId){
+      document.getElementById(legendId).innerHTML = data.map(d=>`<div style="display:flex;align-items:center;gap:6px;"><span style="width:12px;height:12px;background:${d.color};display:inline-block;border-radius:2px"></span>${d.label}</div>`).join('');
+    }
+  }
+
+  function drawBarChart(canvasId, labels, values, colors) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    const maxVal = Math.max(...values)*1.2;
+    const barWidth = ctx.canvas.width / (labels.length*2);
+    ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+    labels.forEach((lbl,i)=>{
+      const barHeight = (values[i]/maxVal)*ctx.canvas.height;
+      ctx.fillStyle = colors[i%colors.length];
+      ctx.fillRect(i*2*barWidth+barWidth/2, ctx.canvas.height-barHeight, barWidth, barHeight);
+      ctx.fillStyle = '#000';
+      ctx.font='12px sans-serif';
+      ctx.fillText(lbl, i*2*barWidth+barWidth/2, ctx.canvas.height-2);
+    });
+  }
+
+  // Render charts
+  const catMap = {};
+  expenses.forEach(e => { catMap[e.category] = (catMap[e.category]||0)+e.amount; });
+  drawDonut('fmDonut', Object.entries(catMap).map(([k,v])=>({label:k,value:v,color:CATEGORY_COLORS[k.toLowerCase()]||'#94a3b8'})), 'fmDonutLegend');
+
+  const personTotals = flatmates.map(f => expenses.filter(e=>e.paidBy===f).reduce((s,e)=>s+e.amount,0));
+  drawBarChart('fmBar', flatmates, personTotals, AVATAR_COLORS);
+</script>
+  
+
+{% endblock body %}

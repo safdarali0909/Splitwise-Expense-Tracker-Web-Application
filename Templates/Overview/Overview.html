@@ -1,0 +1,87 @@
+{% extends "Templates/Base/index.html" %}
+{% block title %}SplitWise - Overview{% endblock title %}
+
+{% block body %}
+<main>
+
+    <!-- Page Header -->
+    <div class="page-header">
+        <h1>Overview</h1>
+        <p>Your complete spending snapshot across all categories.</p>
+    </div>
+
+    <!-- Top 4 Stat Cards -->
+    <div class="stats-grid">
+
+        <div class="stat-card blue">
+            <div class="stat-label">Total Spent</div>
+            <div class="stat-value">₹{{ total }}</div>
+            <div class="stat-sub">All time across all sections</div>
+        </div>
+
+        <div class="stat-card green">
+            <div class="stat-label">This Month</div>
+            <div class="stat-value">₹{{ this_month_total }}</div>
+            <div class="stat-sub">{{ now|date:"F Y" }}</div>
+        </div>
+
+        <div class="stat-card orange">
+            <div class="stat-label">Transactions</div>
+            <div class="stat-value">{{ total_count }}</div>
+            <div class="stat-sub">Total entries recorded</div>
+        </div>
+
+        <div class="stat-card red">
+            <div class="stat-label">Active Trips</div>
+            <div class="stat-value">{{ trips_count }}</div>
+            <div class="stat-sub">Travel trips tracked</div>
+        </div>
+
+    </div>
+
+    <!-- Section Summary Cards -->
+    <div class="grid-3">
+
+        <a href="{% url 'personal' %}" class="overview-card">
+            <div class="overview-card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="8" r="4"/>
+                    <path d="M4 20c0-4 4-6 8-6s8 2 8 6"/>
+                </svg>
+            </div>
+            <h3>Personal</h3>
+            <div class="overview-amount">₹{{ p_total }}</div>
+            <div class="overview-count">Personal expenses recorded</div>
+        </a>
+
+        <a href="{% url 'flatmate:home_redirect' %}" class="overview-card">
+            <div class="overview-card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="9" cy="8" r="4"/>
+                    <circle cx="17" cy="8" r="3"/>
+                    <path d="M2 20c0-4 4-6 7-6"/>
+                    <path d="M14 20c0-3 3-5 6-5"/>
+                </svg>
+            </div>
+            <h3>Flatmate</h3>
+            <div class="overview-amount">₹{{ f_total }}</div>
+            <div class="overview-count">Shared expenses tracked</div>
+        </a>
+
+        <a href="{% url 'travel_dashboard' %}" class="overview-card">
+            <div class="overview-card-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M3 12h18"/>
+                    <path d="M12 3v18"/>
+                    <circle cx="12" cy="12" r="9"/>
+                </svg>
+            </div>
+            <h3>Travel</h3>
+            <div class="overview-amount">₹{{ t_total }}</div>
+            <div class="overview-count">{{ trips_count }} trips managed</div>
+        </a>
+
+    </div>
+
+</main>
+{% endblock body %}
